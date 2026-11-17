@@ -61,6 +61,8 @@ def main():
             parser.error(f'Unsupported generation config: {name}')
     sources = read_json(ROOT / 'configs/sources.json')
     entries = read_jsonl(args.samples)[:args.limit]
+    if any(not entry['sample_id'].startswith(args.dataset + ':') for entry in entries):
+        parser.error('The prepared sample IDs do not match --dataset')
     entries = [entry for index, entry in enumerate(entries) if index % args.num_shards == args.shard_index]
     # Read all shards so a resumed job can change the shard count without replaying completed requests.
     completed = set()
@@ -94,6 +96,9 @@ def main():
     from compact_dvqa.model import LLaDAV
 
     torch.cuda.set_device(args.device)
+    torch.use_deterministic_algorithms(True, warn_only=True)
+    torch.backends.cudnn.benchmark = False
+    torch.backends.cudnn.deterministic = True
     model = LLaDAV(args.base_model_path, args.vision_model_path, args.device)
     journal = Journal(args.output_dir / f'requests-{args.shard_index:03d}.jsonl')
     attempt = datetime.now(timezone.utc).isoformat()
@@ -101,7 +106,8 @@ def main():
                 'hardware': {'gpu': torch.cuda.get_device_name(args.device),
                              'memory_bytes': torch.cuda.get_device_properties(args.device).total_memory,
                              'cuda': torch.version.cuda},
-                'precision': 'bfloat16', 'temperature': 0.0, 'cache': 'elastic'}
+                'precision': 'bfloat16', 'temperature': 0.0, 'cache': 'elastic',
+                'deterministic_algorithms': 'warn_only'}
     current = None
     adapter_config = None
     for index, (request, entry) in enumerate(pending, 1):

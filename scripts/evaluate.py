@@ -6,7 +6,7 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
-from compact_dvqa.data import read_jsonl, write_jsonl
+from compact_dvqa.data import write_jsonl
 from compact_dvqa.journal import request_key
 from compact_dvqa.scoring import score
 
@@ -14,11 +14,13 @@ from compact_dvqa.scoring import score
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--input-dir', type=Path, required=True)
+    parser.add_argument('--shard-index', type=int, help='Score only the selected shard')
     parser.add_argument('--output-dir', type=Path, help='Defaults to input-dir/scored')
     args = parser.parse_args()
     destination = args.output_dir or args.input_dir / 'scored'
     rows, seen = [], set()
-    for path in sorted(args.input_dir.glob('requests-*.jsonl')):
+    pattern = 'requests-*.jsonl' if args.shard_index is None else f'requests-{args.shard_index:03d}.jsonl'
+    for path in sorted(args.input_dir.glob(pattern)):
         for line in path.read_bytes().splitlines(keepends=True):
             if not line.endswith(b'\n'):
                 continue
