@@ -40,3 +40,7 @@ The diagnostic uses the upstream native sampler with a 32-token canvas and eight
 steps. It checks image-conditioned generation; it is not the Elastic evaluation
 backend. `--device cuda:0` refers to the first visible device, so callers can
 select a physical GPU with `CUDA_VISIBLE_DEVICES`.
+
+This environment has passed dependency checks and two-question offline generation
+on an NVIDIA A100 80GB. Training and the Elastic evaluation backend have separate
+validation requirements and are not covered by this loading diagnostic.

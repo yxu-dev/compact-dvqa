@@ -3,8 +3,9 @@
 Compact response adaptation for efficient diffusion-based visual question answering.
 
 The project provides fixed evaluation identities and readers for public DocVQA,
-ChartQA, and the `compact-dvqa-assets` training bundle. Model loading, training,
-and evaluation interfaces are under development.
+ChartQA, and the `compact-dvqa-assets` training bundle, together with an offline
+LLaDA-V loading and native-sampling diagnostic. Adapter training and the Elastic
+evaluation interfaces are under development.
 
 - [Installation](docs/INSTALL.md)
 - [Data and training assets](docs/DATA.md)
