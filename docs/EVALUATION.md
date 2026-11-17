@@ -25,7 +25,9 @@ the requested comparison without implicitly expanding it.
 
 Adapters remain unmerged. Asset configurations specify projection names, rank,
 scaling, and final training endpoint. The base model runs in BF16; LoRA weights
-retain FP32 storage. Generation uses greedy predictions with seed 42. DocVQA adds
+retain FP32 storage. Generation uses greedy predictions with seed 42 and enables
+PyTorch deterministic algorithms in warning mode. The default cuBLAS workspace
+configuration is `:4096:8`. Each request records the actual setting. DocVQA adds
 the single-word-or-phrase instruction before the common single-line answer
 instruction; ChartQA uses the common instruction directly.
 

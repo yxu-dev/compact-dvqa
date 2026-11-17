@@ -3,6 +3,7 @@ import argparse
 from datetime import datetime, timezone
 import importlib.metadata
 import json
+import os
 from pathlib import Path
 import random
 import subprocess
@@ -89,6 +90,7 @@ def main():
     if args.dry_run or not pending:
         return
 
+    os.environ.setdefault('CUBLAS_WORKSPACE_CONFIG', ':4096:8')
     import numpy as np
     import torch
     from PIL import Image
@@ -107,7 +109,8 @@ def main():
                              'memory_bytes': torch.cuda.get_device_properties(args.device).total_memory,
                              'cuda': torch.version.cuda},
                 'precision': 'bfloat16', 'temperature': 0.0, 'cache': 'elastic',
-                'deterministic_algorithms': 'warn_only'}
+                'deterministic_algorithms': 'warn_only',
+                'cublas_workspace_config': os.environ['CUBLAS_WORKSPACE_CONFIG']}
     current = None
     adapter_config = None
     for index, (request, entry) in enumerate(pending, 1):
