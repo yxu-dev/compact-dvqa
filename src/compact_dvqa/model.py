@@ -59,6 +59,26 @@ class LLaDAV:
             pixels = pixels.to(device=self.device, dtype=torch.bfloat16)
         return ids, pixels, [image.size]
 
+    def generate(self, image, prompt, config):
+        """Prepare the visual prefix once, then fill the response canvas."""
+        import torch
+        from .decoding import generate
+
+        ids, pixels, sizes = self.prepare_inputs(image, prompt)
+        with torch.inference_mode(), torch.autocast("cuda", dtype=torch.bfloat16):
+            prefix = self.model.prepare_inputs_labels_for_multimodal(
+                ids, None, None, None, None, pixels, image_sizes=sizes)[4]
+            result = generate(self.model, prefix, **config)
+        tokens = result["token_ids"]
+        end_ids = set(self.tokenizer.encode("<|eot_id|>", add_special_tokens=False))
+        if self.tokenizer.eos_token_id is not None:
+            end_ids.add(self.tokenizer.eos_token_id)
+        end = next((i for i, token in enumerate(tokens) if token in end_ids), len(tokens))
+        result["text"] = self.tokenizer.decode(tokens[:end], skip_special_tokens=True)
+        result["raw_text"] = self.tokenizer.decode(tokens, skip_special_tokens=False)
+        result["prefix_tokens"] = prefix.shape[1]
+        return result
+
     def generate_native(self, image, prompt, length=32, steps=8):
         """Call the upstream sampler for model-loading diagnostics, without Elastic."""
         import torch

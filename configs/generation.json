@@ -1,0 +1,9 @@
+{
+  "32-p4": {"length": 32, "policy": "p4", "gamma": 0.9, "track_num": 1},
+  "128-p16": {"length": 128, "policy": "p16", "gamma": 0.9, "track_num": 1},
+  "128-p4": {"length": 128, "policy": "p4", "gamma": 0.9, "track_num": 1},
+  "32-fpd-0.15": {"length": 32, "policy": "fpd", "delta": 0.15, "gamma": 0.9, "track_num": 1},
+  "32-fpd-0.30": {"length": 32, "policy": "fpd", "delta": 0.30, "gamma": 0.9, "track_num": 1},
+  "32-fpd-0.60": {"length": 32, "policy": "fpd", "delta": 0.60, "gamma": 0.9, "track_num": 1},
+  "32-fpd-0.90": {"length": 32, "policy": "fpd", "delta": 0.90, "gamma": 0.9, "track_num": 1}
+}
