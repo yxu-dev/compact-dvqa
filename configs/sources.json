@@ -1,0 +1,26 @@
+{
+  "base_model": {
+    "id": "GSAI-ML/LLaDA-V",
+    "revision": "a10ba1790083e10e07cfcab6e7be93e1823f5792"
+  },
+  "vision_model": {
+    "id": "google/siglip2-so400m-patch14-384",
+    "revision": "e8e487298228002f3d8a82e0cd5c8ea9c567f57f"
+  },
+  "docvqa": {
+    "provider": "huggingface",
+    "id": "lmms-lab/DocVQA",
+    "revision": "539088ef8a8ada01ac8e2e6d4e372586748a265e",
+    "config": "DocVQA",
+    "training_split": "train",
+    "evaluation_split": "validation"
+  },
+  "chartqa": {
+    "provider": "github",
+    "url": "https://github.com/vis-nlp/ChartQA",
+    "revision": "044eabfc306abfe9340c5741f0093aefc5973d06",
+    "evaluation_split": "test_human",
+    "annotations": "ChartQA Dataset/test/test_human.json",
+    "images": "ChartQA Dataset/test/png"
+  }
+}

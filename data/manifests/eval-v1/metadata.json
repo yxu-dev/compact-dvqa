@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "id": "eval-v1",
+  "sources": "configs/sources.json",
+  "datasets": {
+    "docvqa": {
+      "manifest": "docvqa128.jsonl",
+      "samples": 128,
+      "groups": 128,
+      "split": "validation",
+      "lookup": "questionId"
+    },
+    "chartqa": {
+      "manifest": "chartqa256.jsonl",
+      "samples": 256,
+      "groups": 256,
+      "split": "test_human",
+      "lookup": ["imgname", "query"]
+    }
+  },
+  "order": "Zero-based order in each manifest; do not resample.",
+  "core64": "Entries with core64=true, equivalent to order < 64 in each dataset."
+}

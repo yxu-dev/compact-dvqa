@@ -1,0 +1,12 @@
+[submodule "third_party/llada-v"]
+	path = third_party/llada-v
+	url = https://github.com/ML-GSAI/LLaDA-V.git
+[submodule "third_party/elastic-cache"]
+	path = third_party/elastic-cache
+	url = https://github.com/VILA-Lab/Elastic-Cache.git
+[submodule "third_party/dparallel"]
+	path = third_party/dparallel
+	url = https://github.com/czg1225/dParallel.git
+[submodule "third_party/rainbow-padding"]
+	path = third_party/rainbow-padding
+	url = https://github.com/quasar529/rainbow-padding.git
