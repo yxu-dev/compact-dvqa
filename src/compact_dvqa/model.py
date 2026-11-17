@@ -47,6 +47,7 @@ class LLaDAV:
         from llava.mm_utils import process_images, tokenizer_image_token
 
         conversation = conv_templates["llava_llada"].copy()
+        conversation.tokenizer = self.tokenizer
         conversation.append_message(conversation.roles[0], f"{DEFAULT_IMAGE_TOKEN}\n{prompt}")
         conversation.append_message(conversation.roles[1], None)
         ids = tokenizer_image_token(conversation.get_prompt(), self.tokenizer,

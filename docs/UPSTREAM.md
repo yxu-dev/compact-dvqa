@@ -1,7 +1,13 @@
 # Upstream code
 
-Initialize the pinned submodules with `git submodule update --init`. The code
-checkouts are separate from model weights and datasets.
+Initialize the pinned submodules from the repository root:
+
+```bash
+GIT_LFS_SKIP_SMUDGE=1 git submodule update --init --depth 1
+```
+
+LFS demonstration media are not required for execution. The code checkouts are
+separate from model weights and datasets.
 
 | Project | Commit | Role |
 |---|---|---|
