@@ -1,6 +1,8 @@
 # Upstream code
 
-Initialize the pinned submodules from the repository root:
+The training and generation code uses the pinned submodules below. Initialize them
+from the repository root if you have not already completed this step in
+[Installation](INSTALL.md):
 
 ```bash
 GIT_LFS_SKIP_SMUDGE=1 git submodule update --init --depth 1
@@ -17,8 +19,9 @@ separate from model weights and datasets.
 | [Rainbow Padding](https://github.com/quasar529/rainbow-padding) | `40cb063f73a8fb2fdb3271ce14b488eb3d193feb` | Response-tail training reference |
 
 Submodules retain their upstream licenses and attribution. Project-specific
-model and objective adaptations live in `src/compact_dvqa/`. Do not install all
-upstream training requirements together: use the project environment definition.
+model and objective adaptations live in `src/compact_dvqa/`. The project environment
+definition supplies the dependencies for these adaptations; separate installation of
+the upstream training environments is unnecessary.
 
 Model and tokenizer weights have separate pinned revisions in
 `configs/sources.json`. The LLaDA-V loader also initializes a SigLIP2 vision tower;

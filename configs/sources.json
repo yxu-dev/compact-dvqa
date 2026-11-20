@@ -1,4 +1,9 @@
 {
+  "assets": {
+    "provider": "huggingface",
+    "id": "ThomasXu/compact-dvqa-assets",
+    "revision": "9055e6237f1de0d6f92c0235aa2ee5b52e01aa1e"
+  },
   "base_model": {
     "id": "GSAI-ML/LLaDA-V",
     "revision": "a10ba1790083e10e07cfcab6e7be93e1823f5792"

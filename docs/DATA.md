@@ -1,54 +1,137 @@
-# Data and training assets
+# Model assets and public data
 
-`configs/sources.json` fixes the public model and dataset versions. The evaluation
-identities are in `data/manifests/eval-v1/`: 128 DocVQA documents and 256 ChartQA
-images, in fixed order. `core64` identifies the first 64 entries of each set.
-These manifests contain identities, not predictions or model-generated answers.
+[`configs/sources.json`](../configs/sources.json) records the base model, visual
+encoder, official datasets, and [Compact Diffusion VQA assets](https://huggingface.co/ThomasXu/compact-dvqa-assets).
+Run the following commands from the repository root in `compact-dvqa-vlm`.
 
-DocVQA comes from the `DocVQA` configuration of `lmms-lab/DocVQA` on Hugging Face.
-Use the specified snapshot with its `DocVQA/train-*.parquet` and
-`DocVQA/validation-*.parquet` files. Rows are matched by `questionId`.
+For the complete training and evaluation pipeline, download the model components and
+training assets, prepare DocVQA training images, then prepare the evaluation datasets
+you will use. Training and evaluation use separate image selections. If you are using
+the provided adapters directly, skip training-image preparation.
+Existing files at the specified versions can be used directly; run preparation when
+the corresponding prepared files are missing.
+All `/path/to/...` paths below are placeholders for your chosen directories.
 
-ChartQA comes from the official `vis-nlp/ChartQA` Git repository, at the commit
-in the source configuration. This is a Git commit, not a Hugging Face revision.
-Use `ChartQA Dataset/test/test_human.json` and the selected images in
-`ChartQA Dataset/test/png/`. Match both image name and question; an annotation
-row number alone does not identify a sample across different data exports.
+## Download models and training assets
 
-Prepare local public data from the repository root:
+The asset repository is private and requires an HF account with access.
+Authenticate once using your own token if credentials are not already available
+through a saved login or `HF_TOKEN`:
 
 ```bash
-python scripts/prepare_data.py --dataset docvqa \
-  --source-dir /path/to/docvqa-snapshot --output-dir /path/to/prepared-data
-python scripts/prepare_data.py --dataset chartqa \
-  --source-dir /path/to/ChartQA --output-dir /path/to/prepared-data
+python -c "from huggingface_hub import login; login(add_to_git_credential=False)"
 ```
 
-Pass `--subset core64` for the nested comparison set. The script preserves manifest
-order and reads reference answers from the public annotations. It writes RGB PNG
-images and JSONL records with image paths relative to the prepared-data directory.
-Re-running preparation retains completed image files and regenerates the small
-annotation index; an interrupted PNG is written again. Use a separate output
-directory when changing the source version.
-
-The `compact-dvqa-assets` package supplies `training/v1/`: 2,328 records, exact
-token targets, six ordered exposure schedules, and public image identities.
-Records sharing a document remain separate training examples. Prepare their
-images from the public DocVQA training split:
+**Required inputs for adapter training and evaluation.** Download missing components
+into separate directories:
 
 ```bash
+python scripts/download.py --source base-model --output-dir /path/to/llada-v
+python scripts/download.py --source vision-model --output-dir /path/to/siglip2
+python scripts/download.py --source assets --output-dir /path/to/compact-dvqa-assets
+```
+
+The base model and tokenizer come from [GSAI-ML/LLaDA-V](https://huggingface.co/GSAI-ML/LLaDA-V).
+The visual encoder comes from [google/siglip2-so400m-patch14-384](https://huggingface.co/google/siglip2-so400m-patch14-384).
+The project assets contain complete training targets and schedules, plus six unmerged
+LoRA adapters and their configurations. The inference loader reads `adapter.pt`
+using the matching `adapter_config.json`.
+
+Downloads use the revisions in `configs/sources.json`. The optional `--revision` argument
+selects another version; use a separate destination for it. The optional `--dry-run`
+prints the source and selection without downloading. Each completed download writes `download_info.json` in its
+output directory. HF downloads use the library's cache and resume support, including
+its `.cache` metadata under the destination. Repeat the command to continue an
+interrupted transfer. `HF_TOKEN`, `HF_HOME`, and `HF_ENDPOINT` follow the HF library's
+standard behavior; endpoint selection stays in the calling environment.
+
+## Training images and targets
+
+**Required for full training and optional smoke training.** Prepare these images once
+and share them across the six recipes. Direct evaluation of the provided adapters uses
+the evaluation images instead.
+
+The `training/v1/` asset bundle contains 2,328 successful-response records covering
+1,372 document groups. Each record has saved full, compact, and cyclic-tail targets;
+six ordered exposure schedules select the appropriate view and mask.
+
+```bash
+python scripts/download.py --source docvqa --split train \
+  --output-dir /path/to/docvqa-snapshot
 python scripts/prepare_data.py --dataset training \
   --source-dir /path/to/docvqa-snapshot \
   --assets-dir /path/to/compact-dvqa-assets --output-dir /path/to/prepared-data
 ```
 
-`TrainingBundle` reads full, compact, and Rainbow targets without retokenizing
-them. Each exposure retains its view, mask, block, execution seed, and global
-batch assignment. dParallel uses its own complementary-mask schedules;
-Rainbow uses its saved cyclic-tail targets. `smoke/selection.json` selects
-exposures from the same schedules. Model-specific optimizer and endpoint settings
-are in `adapters/<model>/training_config.json` in the assets package.
+The first command downloads the official training split to `/path/to/docvqa-snapshot`.
+The second writes the selected images and their index under `/path/to/prepared-data`:
 
-Raw data, prepared images, training checkpoints, and generated predictions belong
-in a caller-selected directory outside the tracked source tree. Consult the public
-model and dataset licenses for their terms of use.
+```text
+prepared-data/
+├── training_images.jsonl
+└── images/docvqa/train/<question_id>.png
+```
+
+Pass this directory as `--dataset-root` when training. The saved targets and
+schedules remain in `/path/to/compact-dvqa-assets`, passed as `--assets-dir`.
+`TrainingBundle` reads the saved targets directly. It preserves exposure order,
+masks, block assignments, execution seeds, and global batches. dParallel uses its
+complementary-mask schedules; Rainbow uses its cyclic-tail targets. Smoke training
+selects exposures from these same schedules.
+
+See [Training](TRAINING.md) for all six recipes, complete training, and recovery.
+The asset bundle's own README describes its fields and target semantics. Public
+model weights and datasets retain their respective terms of use.
+
+## DocVQA
+
+DocVQA uses the `DocVQA` configuration of [lmms-lab/DocVQA](https://huggingface.co/datasets/lmms-lab/DocVQA).
+**Required for DocVQA evaluation.** Download the validation split and prepare its
+selected questions:
+
+```bash
+python scripts/download.py --source docvqa --split validation \
+  --output-dir /path/to/docvqa-snapshot
+python scripts/prepare_data.py --dataset docvqa \
+  --source-dir /path/to/docvqa-snapshot --output-dir /path/to/prepared-data
+```
+
+Training uses the separate steps under [Training images and targets](#training-images-and-targets).
+`--split both` is an alternative when both training and validation data are needed.
+The downloader selects the corresponding
+`DocVQA/<split>-*.parquet` files. Data preparation reads their embedded images and
+annotations in small batches and matches records by `questionId`.
+
+## ChartQA
+
+ChartQA uses the pinned commit of the official [vis-nlp/ChartQA repository](https://github.com/vis-nlp/ChartQA).
+**Required for ChartQA evaluation.**
+The downloader retrieves `ChartQA Dataset/test/test_human.json` and the 256 images
+named by the evaluation manifest:
+
+```bash
+python scripts/download.py --source chartqa --output-dir /path/to/chartqa-source
+python scripts/prepare_data.py --dataset chartqa \
+  --source-dir /path/to/chartqa-source --output-dir /path/to/prepared-data
+```
+
+Files retain the official directory layout. A full checkout of the same ChartQA
+commit can also be used as `--source-dir`. Preparation matches image name and
+question text. Repeating the download keeps completed files and restarts an
+interrupted file from its beginning.
+
+## Evaluation subsets and prepared files
+
+| Task | Manifest | Evaluation size | Prepared question file |
+|---|---|---:|---|
+| DocVQA | `data/manifests/eval-v1/docvqa128.jsonl` | 128 documents | `docvqa_all.jsonl` |
+| ChartQA | `data/manifests/eval-v1/chartqa256.jsonl` | 256 images | `chartqa_all.jsonl` |
+
+The manifests store fixed sample identities and order. Reference answers are read
+from the official annotations. **Optional smaller subset:** add `--subset core64` to either preparation command
+for the first 64 entries; the question file then ends in `_core64.jsonl`.
+
+Prepared question files contain image paths relative to their directory. RGB images
+are stored under `images/<dataset>/`. Repeating preparation retains completed images
+and rebuilds the small question index. The resulting files are shared by VLM and
+classical OCR evaluation.
