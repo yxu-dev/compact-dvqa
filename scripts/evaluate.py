@@ -36,7 +36,10 @@ def main():
     groups = defaultdict(list)
     for row in rows:
         identity = {key: row[key] for key in ('dataset', 'model', 'asset_version', 'config', 'seed', 'repeat')}
-        identity.update(gpu=row['hardware']['gpu'], attempt=row['attempt'])
+        if 'gpu' in row['hardware']:
+            identity.update(gpu=row['hardware']['gpu'], attempt=row['attempt'])
+        else:
+            identity.update(cpu=row['hardware']['cpu'])
         groups[json.dumps(identity, sort_keys=True)].append(row)
     summary = []
     for key, items in groups.items():
@@ -44,7 +47,8 @@ def main():
         result = {**json.loads(key), 'requests': len(items)}
         result['quality'] = {metric: sum(item['scores'][metric] for item in items) / len(items)
                              for metric in metrics if metric in items[0]['scores']}
-        for field in ('latency_seconds', 'nfe', 'peak_memory_bytes'):
+        fields = ('latency_seconds', 'nfe', 'peak_memory_bytes') if 'gpu' in result else ('latency_seconds',)
+        for field in fields:
             result['mean_' + field] = sum(item[field] for item in items) / len(items)
         summary.append(result)
     (destination / 'summary.json').write_text(json.dumps(summary, indent=2) + '\n', encoding='utf-8')
