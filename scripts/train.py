@@ -27,7 +27,8 @@ def train(args, rank, world):
     from compact_dvqa.model import LLaDAV
     from compact_dvqa.training import accumulate_exposure, finish_batch, seed_execution
 
-    config = read_json(args.config)
+    recipe = read_json(args.config)
+    config = {**recipe, 'vision_encoder_dtype': 'float16'}
     method = config['model_id']
     checkpoint = args.output_dir / 'checkpoint.pt'
     export = args.output_dir / 'export' / 'adapters' / method
@@ -39,7 +40,7 @@ def train(args, rank, world):
             print(json.dumps(dict(completed=True, export=str(export), **endpoint)), flush=True)
         return
     bundle = TrainingBundle(args.assets_dir)
-    if config != bundle.config(method):
+    if recipe != bundle.config(method):
         raise ValueError('The training recipe differs from the supplied asset configuration')
     schedule = bundle.schedule(method, smoke=args.smoke)
     batch_size = config['global_batch_size']
@@ -60,7 +61,8 @@ def train(args, rank, world):
     model.config.use_cache = model.model.config.use_cache = False
     model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={'use_reentrant': False})
     model.train()
-    model.get_vision_tower().eval()
+    vision_tower = model.get_vision_tower()
+    vision_tower.to(dtype=torch.float16).eval()
     parameters = [p for p in model.parameters() if p.requires_grad]
     settings = config['optimizer']
     optimizer = torch.optim.AdamW(parameters, lr=settings['learning_rate'], betas=tuple(settings['betas']),
@@ -85,7 +87,8 @@ def train(args, rank, world):
         del payload
     if rank == 0:
         print(json.dumps(dict(method=method, resumed_exposures=cursor, world_size=world,
-                              gpu=torch.cuda.get_device_name(rank), scheduled=len(schedule))), flush=True)
+                              gpu=torch.cuda.get_device_name(rank), scheduled=len(schedule),
+                              vision_encoder_dtype=str(vision_tower.dtype))), flush=True)
     limit = len(schedule)
     save_every = args.save_every or (1 if args.smoke else 25)
     if args.stop_after_batches:

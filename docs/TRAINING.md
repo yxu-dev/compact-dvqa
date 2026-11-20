@@ -25,6 +25,10 @@ blocks remain masked.
 
 ## Full run and smoke selection
 
+During training, the frozen vision encoder runs in FP16, the language backbone
+uses BF16, and the trainable LoRA parameters use FP32. The training checkpoint
+and exported training configuration record the vision encoder precision.
+
 From the repository root, run:
 
 ```bash
