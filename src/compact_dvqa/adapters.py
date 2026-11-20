@@ -15,13 +15,12 @@ def remove_adapter(model):
         del model.peft_config
 
 
-def load_adapter(model, directory):
+def initialize_adapter(model, settings):
     import torch
-    from peft import LoraConfig, inject_adapter_in_model, set_peft_model_state_dict
+    from peft import LoraConfig, inject_adapter_in_model
 
     remove_adapter(model)
-    config = read_json(directory / 'adapter_config.json')
-    settings = config['lora']
+    model.requires_grad_(False)
     names = '|'.join(re.escape(name) for name in settings['targets'])
     pattern = rf'model\.layers\.\d+\.(self_attn|mlp)\.({names})'
     targets = [name for name, module in model.named_modules()
@@ -34,6 +33,14 @@ def load_adapter(model, directory):
     for name, parameter in model.named_parameters():
         if '.lora_' in name:
             parameter.data = parameter.data.float()
+
+
+def load_adapter(model, directory):
+    import torch
+    from peft import set_peft_model_state_dict
+
+    config = read_json(directory / 'adapter_config.json')
+    initialize_adapter(model, config['lora'])
     state = torch.load(directory / config['weights'], map_location='cpu', weights_only=True)
     expected = {name.replace('.default.', '.') for name, _ in model.named_parameters()
                 if '.lora_' in name}
