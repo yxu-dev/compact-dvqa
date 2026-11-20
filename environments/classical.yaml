@@ -1,0 +1,11 @@
+name: compact-dvqa-classical
+channels:
+  - conda-forge
+  - nodefaults
+dependencies:
+  - python=3.10
+  - tesseract=5.5.1
+  - pip
+  - pip:
+      - numpy==1.26.4
+      - opencv-python-headless==4.11.0.86

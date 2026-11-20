@@ -1,0 +1,51 @@
+# Document and chart QA with legacy OCR
+
+Create the CPU environment and download the English recognition model from
+the official Tesseract **tessdata** 4.1.0 release. Its English file includes
+the legacy engine data. The fast and best LSTM distributions omit these data.
+
+~~~bash
+conda env create -f environments/classical.yaml
+conda activate compact-dvqa-classical
+mkdir -p /path/to/tessdata
+curl -fL -o /path/to/tessdata/eng.traineddata \
+  https://raw.githubusercontent.com/tesseract-ocr/tessdata/4.1.0/eng.traineddata
+~~~
+
+Use the DocVQA validation images and question file produced by
+[data preparation](DATA.md). The runner selects the fixed 128 question IDs in
+manifest order. Use the following commands in the repository root:
+
+~~~bash
+python scripts/evaluate_classical.py \
+  --samples /path/to/prepared-data/docvqa_all.jsonl \
+  --tessdata-dir /path/to/tessdata --output-dir /path/to/results/classical
+python scripts/evaluate.py --input-dir /path/to/results/classical
+~~~
+
+For the fixed ChartQA test set, run the same OCR, retrieval, and extraction
+rules on all 256 images. The scorer selects ChartQA relaxed accuracy and
+exact match from the dataset name saved in each prediction.
+
+~~~bash
+python scripts/evaluate_classical.py --dataset chartqa \
+  --samples /path/to/prepared-data/chartqa_all.jsonl \
+  --tessdata-dir /path/to/tessdata --output-dir /path/to/results/chartqa-classical
+python scripts/evaluate.py --input-dir /path/to/results/chartqa-classical
+~~~
+
+Add `--limit 1` for one question. Repeating the command with the same output
+directory reuses completed requests, including the first question when the
+limit is removed. Each completed prediction includes its retrieved evidence
+and elapsed time. Scoring produces `scored/scores.jsonl` and `scored/summary.json`
+with task scores, mean seconds per request and CPU model.
+
+OpenCV converts each image to grayscale and applies adaptive Gaussian
+thresholding (31-pixel window, offset 15). Tesseract reads the page with
+English legacy recognition (OEM 0) and automatic segmentation (PSM 3).
+An unavailable legacy engine or incompatible language file raises an error.
+BM25 ranks the recognized lines for each question. Fixed rules extract dates,
+years, times, quantities and labeled values, or select a short span.
+The timer includes image loading, preprocessing, starting Tesseract, recognition,
+retrieval and extraction. It excludes journal writes and scoring. OpenCV and
+Tesseract each use one CPU thread.
