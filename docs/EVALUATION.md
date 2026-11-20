@@ -105,3 +105,22 @@ execution path; they do not estimate full-set quality or speed.
 Summaries separate model, configuration, seed, repetition, GPU model, and attempt.
 They do not pool timing batches or hardware. Each group states its completed
 request count; subsequent scientific analyses must retain those identities.
+
+## Compare scored runs
+
+```bash
+python scripts/summarize_results.py \
+  --batch fixed-budget /path/to/docvqa/scored/scores.jsonl /path/to/chartqa/scored/scores.jsonl \
+  --batch decoder-study /path/to/decoder-study/scored/scores.jsonl \
+  --output-dir /path/to/analysis --plot
+```
+
+Give disjoint shards of the same measurement campaign the same batch name.
+Give independent timing runs or nested subsets different names. The CSV reports
+the request count, mean scores (fractions), mean request latency in seconds,
+and mean NFE for GPU generation. It retains the device model, configuration,
+asset version, seed, repetition, and contributing attempts. Duplicate sample IDs
+within a workpoint raise an error. Use matching sample sets when comparing
+quality. The VLM environment includes Matplotlib for plotting. In a separate
+analysis environment, install it with `python -m pip install matplotlib==3.9.2`.
+CSV export uses the Python standard library.
