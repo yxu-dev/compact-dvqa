@@ -70,6 +70,8 @@ def accumulate_exposure(backbone, example, image_path, config):
             hidden = model.model(inputs_embeds=inputs, use_cache=False, return_dict=True).last_hidden_state
             logits = model.lm_head(hidden)[0, prefix.size(1):]
         loss = masked_loss(logits, target, selected, item, config)
+        if not torch.isfinite(loss):
+            raise FloatingPointError(f"Nonfinite loss at exposure {item['exposure']}")
         (loss / config['global_batch_size']).backward()
         total += loss.detach().item()
         del loss, logits, hidden, inputs

@@ -29,6 +29,15 @@ def train(args, rank, world):
 
     config = read_json(args.config)
     method = config['model_id']
+    checkpoint = args.output_dir / 'checkpoint.pt'
+    export = args.output_dir / 'export' / 'adapters' / method
+    if checkpoint.is_file() and (export / 'adapter_config.json').is_file() and (export / 'adapter.pt').is_file():
+        endpoint = read_json(export / 'adapter_config.json')['endpoint']
+        if endpoint['smoke'] != args.smoke or read_json(export / 'training_config.json') != config:
+            raise ValueError('This directory contains a completed run with a different recipe or mode')
+        if rank == 0:
+            print(json.dumps(dict(completed=True, export=str(export), **endpoint)), flush=True)
+        return
     bundle = TrainingBundle(args.assets_dir)
     if config != bundle.config(method):
         raise ValueError('The training recipe differs from the supplied asset configuration')
@@ -39,7 +48,6 @@ def train(args, rank, world):
     images = {r['image_id']: args.dataset_root / r['image']
               for r in read_jsonl(args.dataset_root / 'training_images.jsonl')}
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    checkpoint = args.output_dir / 'checkpoint.pt'
     torch.cuda.set_device(rank)
     torch.use_deterministic_algorithms(True, warn_only=True)
     torch.backends.cudnn.benchmark = False
@@ -106,14 +114,15 @@ def train(args, rank, world):
         if world > 1:
             dist.barrier()
     if rank == 0 and cursor == len(schedule):
-        export = args.output_dir / 'export' / 'adapters' / method
         export.mkdir(parents=True, exist_ok=True)
         spec = read_json(args.assets_dir / 'adapters' / method / 'adapter_config.json')
         spec['endpoint'] = dict(exposures=cursor, updates=updates, smoke=args.smoke,
                                 passes=cursor / len(bundle.records))
         save_atomic(export / 'adapter.pt', get_peft_model_state_dict(model))
         (export / 'training_config.json').write_text(json.dumps(config, indent=2)+'\n')
-        (export / 'adapter_config.json').write_text(json.dumps(spec, indent=2)+'\n')
+        metadata = export / 'adapter_config.partial'
+        metadata.write_text(json.dumps(spec, indent=2)+'\n')
+        metadata.replace(export / 'adapter_config.json')
         print(json.dumps(dict(export=str(export), **spec['endpoint'])), flush=True)
 
 
