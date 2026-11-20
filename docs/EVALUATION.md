@@ -124,3 +124,39 @@ within a workpoint raise an error. Use matching sample sets when comparing
 quality. The VLM environment includes Matplotlib for plotting. In a separate
 analysis environment, install it with `python -m pip install matplotlib==3.9.2`.
 CSV export uses the Python standard library.
+
+## Response-canvas analysis
+
+`evaluate.py` also writes an `output_diagnostics` object for each VLM request.
+`summarize_results.py` computes the following columns directly from the saved
+`token_ids` and visible `text`. Neither command imports the model or uses a GPU.
+
+| Summary column | Definition |
+|---|---|
+| `mean_visible_token_length` | Mean token count before the first response EOS; the full canvas length when EOS is absent |
+| `mean_eos_tokens` | Mean count of response EOS tokens across the whole canvas |
+| `mean_rainbow_padding_tokens` | Mean count of the seven designated cyclic-padding tokens across the whole canvas |
+| `empty_visible_answer_count` | Number of requests whose saved visible text is blank after whitespace stripping |
+| `no_eos_count` | Number of requests with no response EOS in the canvas |
+
+The LLaDA-V response EOS is 126348. Cyclic-padding IDs are 126084 through 126090,
+as specified by the Rainbow training target. The padding count includes any
+occurrences before EOS and does not assume a contiguous tail. Visible token
+length is not the length of the answer extracted by the scorer. Empty output
+and missing EOS are independent counts. Classical OCR has no response canvas;
+these columns are blank for its rows in a combined CSV.
+
+Use the same commands for a complete evaluation set or a chosen subset:
+
+```bash
+python scripts/evaluate.py --input-dir /path/to/outputs/docvqa
+python scripts/summarize_results.py \
+  --batch fixed-budget /path/to/outputs/docvqa/scored/scores.jsonl \
+  --output-dir /path/to/analysis
+```
+
+Re-scoring recomputes quality and output diagnostics from saved responses;
+generation latency and NFE remain unchanged. It never generates new answers.
+Matrix formatting and report figures can be built from this CSV
+outside the code repository. Keep the request counts, hardware, and batch labels
+alongside each comparison.

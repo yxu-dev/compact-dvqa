@@ -6,6 +6,10 @@ from collections import defaultdict
 from pathlib import Path
 import re
 from statistics import mean
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
+from compact_dvqa.output_analysis import response_diagnostics
 
 METRICS = ('anls', 'ra', 'em', 'ra_num', 'em_num')
 
@@ -39,6 +43,12 @@ def summarize(batches):
         for metric in METRICS:
             if metric in rows[0]['scores']:
                 result[metric] = mean(r['scores'][metric] for r in rows)
+        if device_type == 'gpu':
+            diagnostics = [response_diagnostics(r['token_ids'], r['text']) for r in rows]
+            for field in ('visible_token_length', 'eos_tokens', 'rainbow_padding_tokens'):
+                result['mean_' + field] = mean(d[field] for d in diagnostics)
+            for field in ('empty_visible_answer', 'no_eos'):
+                result[field + '_count'] = sum(d[field] for d in diagnostics)
         results.append(result)
     return results
 
@@ -107,7 +117,7 @@ def main():
     if not results:
         parser.error('No scored requests found')
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    columns = [k for k in results[0] if k not in METRICS] + list(METRICS)
+    columns = list(dict.fromkeys(k for result in results for k in result if k not in METRICS)) + list(METRICS)
     with (args.output_dir / 'workpoints.csv').open('w', encoding='utf-8', newline='') as stream:
         writer = csv.DictWriter(stream, fieldnames=columns)
         writer.writeheader()
