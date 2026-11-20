@@ -87,6 +87,7 @@ def train(args, rank, world):
         print(json.dumps(dict(method=method, resumed_exposures=cursor, world_size=world,
                               gpu=torch.cuda.get_device_name(rank), scheduled=len(schedule))), flush=True)
     limit = len(schedule)
+    save_every = args.save_every or (1 if args.smoke else 25)
     if args.stop_after_batches:
         limit = min(limit, args.stop_after_batches * batch_size)
     while cursor < limit:
@@ -105,7 +106,7 @@ def train(args, rank, world):
         if rank == 0:
             print(json.dumps(dict(exposures=cursor, updates=updates, loss=loss/batch_size,
                                   gradient_norm=norm)), flush=True)
-            if cursor == limit or (cursor // batch_size) % args.save_every == 0:
+            if cursor == limit or (cursor // batch_size) % save_every == 0:
                 save_atomic(checkpoint, dict(adapter=get_peft_model_state_dict(model),
                             optimizer=optimizer.state_dict(), scheduler=scheduler.state_dict(),
                             exposures=cursor, updates=updates, config=config, smoke=args.smoke,
@@ -132,10 +133,10 @@ def main():
         parser.add_argument('--'+option, type=Path, required=True)
     parser.add_argument('--devices', type=int, choices=(1, 2, 4), default=1)
     parser.add_argument('--smoke', action='store_true', help='Use the published smoke selection')
-    parser.add_argument('--save-every', type=int, default=25, help='Checkpoint interval in global batches')
+    parser.add_argument('--save-every', type=int, help='Checkpoint interval in global batches (full: 25, smoke: 1)')
     parser.add_argument('--stop-after-batches', type=int, help='Pause at this absolute global batch and save')
     args = parser.parse_args()
-    if args.save_every < 1 or (args.stop_after_batches is not None and args.stop_after_batches < 1):
+    if any(n is not None and n < 1 for n in (args.save_every, args.stop_after_batches)):
         parser.error('Batch counts must be positive')
     os.environ.setdefault('CUBLAS_WORKSPACE_CONFIG', ':4096:8')
     if args.devices > 1 and 'LOCAL_RANK' not in os.environ:

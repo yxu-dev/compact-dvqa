@@ -50,8 +50,9 @@ the GPUs. Every optimizer step uses eight exposures across all ranks, with one
 exposure per GPU at a time. For example, two GPUs each process four exposures
 before their gradients are summed and clipped.
 
-The trainer atomically replaces `checkpoint.pt` every 25 global batches and
-at the endpoint. Set `--save-every N` to change the interval. For a planned
+The trainer atomically replaces `checkpoint.pt` every 25 global batches in a
+full run, every batch in a smoke run, and at the endpoint. Set
+`--save-every N` to change the interval. For a planned
 pause, `--stop-after-batches N` saves at that absolute global batch boundary.
 To continue, run the same command with the same output directory and training
 mode, removing the pause option. The device count may change. Recovery restores
