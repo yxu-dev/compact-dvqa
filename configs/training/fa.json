@@ -1,0 +1,82 @@
+{
+  "model_id": "fa",
+  "protocol": "train-v1",
+  "base_model": {
+    "id": "GSAI-ML/LLaDA-V",
+    "revision": "a10ba1790083e10e07cfcab6e7be93e1823f5792"
+  },
+  "training_seed": 44,
+  "schedule_seed": 20261006,
+  "data_seed": 20261006,
+  "generation_seed": 42,
+  "passes": 2,
+  "exposures": 4656,
+  "updates": 582,
+  "global_batch_size": 8,
+  "microbatch_per_gpu": 1,
+  "supported_world_sizes": [
+    1,
+    2,
+    4
+  ],
+  "gradient_accumulation": {
+    "1": 8,
+    "2": 4,
+    "4": 2
+  },
+  "optimizer": {
+    "betas": [
+      0.9,
+      0.99
+    ],
+    "weight_decay": 0.1,
+    "warmup_updates": 10,
+    "gradient_clip": 0.2,
+    "learning_rate": 1e-05,
+    "name": "AdamW",
+    "eps": 1e-08,
+    "schedule": "linear_warmup_then_constant"
+  },
+  "lora": {
+    "rank": 16,
+    "alpha": 32,
+    "dropout": 0.0,
+    "targets": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "up_proj"
+    ],
+    "bias": "none",
+    "scaling": "alpha / rank",
+    "layer_count": 32,
+    "scope": "language transformer only"
+  },
+  "compute_dtype": "bfloat16",
+  "trainable_dtype": "float32",
+  "attention_backend": "eager",
+  "gradient_checkpointing": {
+    "use_reentrant": false
+  },
+  "train_vision": false,
+  "train_base_parameters": false,
+  "objective": "masked_cross_entropy",
+  "records": "training/v1/records.jsonl",
+  "schedule": "training/v1/schedules/fa.jsonl",
+  "targets": {
+    "full": "training/v1/full_targets.jsonl",
+    "compact": "training/v1/compact_targets.jsonl",
+    "rainbow": "training/v1/rainbow_targets.jsonl"
+  },
+  "prompt_by_view": {
+    "full": "full_prompt",
+    "compact": "compact_prompt"
+  },
+  "response_logit_alignment": "same-position; no causal shift",
+  "mask_id": 126336,
+  "answer_eos_id": 126348,
+  "random_execution": "Reset to each saved execution_seed before its exposure",
+  "scheduler_rule": "lr_multiplier=min((step+1)/warmup_updates,1) if warmup_updates else 1",
+  "loss_rule": "Sum masked token CE / (rho * target_length), then divide by global batch size. Do not resample empty masks.",
+  "conversation_template": "llava_llada"
+}

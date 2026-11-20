@@ -1,0 +1,92 @@
+{
+  "model_id": "dparallel-32",
+  "protocol": "train-v1",
+  "base_model": {
+    "id": "GSAI-ML/LLaDA-V",
+    "revision": "a10ba1790083e10e07cfcab6e7be93e1823f5792"
+  },
+  "training_seed": 44,
+  "schedule_seed": 44,
+  "data_seed": 20261006,
+  "generation_seed": 42,
+  "passes": 6,
+  "exposures": 13968,
+  "updates": 1746,
+  "global_batch_size": 8,
+  "microbatch_per_gpu": 1,
+  "supported_world_sizes": [
+    1,
+    2,
+    4
+  ],
+  "gradient_accumulation": {
+    "1": 8,
+    "2": 4,
+    "4": 2
+  },
+  "optimizer": {
+    "betas": [
+      0.9,
+      0.999
+    ],
+    "eps": 1e-08,
+    "weight_decay": 0.01,
+    "warmup_updates": 0,
+    "gradient_clip": 1.0,
+    "learning_rate": 2e-05,
+    "schedule": "linear_warmup_then_constant",
+    "name": "AdamW"
+  },
+  "lora": {
+    "rank": 32,
+    "alpha": 32,
+    "dropout": 0.0,
+    "targets": [
+      "q_proj",
+      "k_proj",
+      "v_proj",
+      "o_proj",
+      "gate_proj",
+      "up_proj",
+      "down_proj"
+    ],
+    "bias": "none",
+    "scaling": "alpha / rank",
+    "layer_count": 32,
+    "scope": "language transformer only"
+  },
+  "compute_dtype": "bfloat16",
+  "trainable_dtype": "float32",
+  "attention_backend": "eager",
+  "gradient_checkpointing": {
+    "use_reentrant": false
+  },
+  "train_vision": false,
+  "train_base_parameters": false,
+  "objective": "certainty_forcing_distillation",
+  "records": "training/v1/records.jsonl",
+  "schedule": "training/v1/schedules/dparallel-32.jsonl",
+  "targets": {
+    "full": "training/v1/full_targets.jsonl",
+    "compact": "training/v1/compact_targets.jsonl",
+    "rainbow": "training/v1/rainbow_targets.jsonl"
+  },
+  "prompt_by_view": {
+    "full": "full_prompt",
+    "compact": "compact_prompt"
+  },
+  "response_logit_alignment": "same-position; no causal shift",
+  "mask_id": 126336,
+  "answer_eos_id": 126348,
+  "random_execution": "Reset to each saved execution_seed before its exposure",
+  "scheduler_rule": "lr_multiplier=min((step+1)/warmup_updates,1) if warmup_updates else 1",
+  "cfd": {
+    "block_size": 32,
+    "mask_probability": 0.5005,
+    "entropy_temperature": 0.5,
+    "entropy_weight": 2.0
+  },
+  "loss_rule": "Sum two complementary branch losses; each is mean masked CE + entropy_weight * mean entropy over correctly predicted masked positions. Divide each branch loss by global batch size.",
+  "block_context": "Earlier blocks show target tokens; selected block uses saved mask or its complement; later blocks are MASK.",
+  "conversation_template": "llava_llada"
+}
