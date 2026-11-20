@@ -53,7 +53,9 @@ timing and support offline scoring, quality-latency plots, and response-canvas a
 ## Getting started
 
 Run `python scripts/*.py` from the repository root. The VLM and classical OCR environments
-have separate Conda definitions.
+have separate Conda definitions. For H20, H100 and H200 GPUs, use the CUDA 12.4 VLM
+environment in the [installation guide](docs/INSTALL.md); the CUDA 12.1 environment
+remains available for A100 and A800 GPUs.
 
 ### 1. Install and prepare inputs
 

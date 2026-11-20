@@ -2,7 +2,8 @@
 
 [`configs/sources.json`](../configs/sources.json) records the base model, visual
 encoder, official datasets, and [Compact Diffusion VQA assets](https://huggingface.co/ThomasXu/compact-dvqa-assets).
-Run the following commands from the repository root in `compact-dvqa-vlm`.
+Run the following commands from the repository root in the VLM environment selected
+in the [installation guide](INSTALL.md).
 
 For the complete training and evaluation pipeline, download the model components and
 training assets, prepare DocVQA training images, then prepare the evaluation datasets
@@ -119,6 +120,19 @@ Files retain the official directory layout. A full checkout of the same ChartQA
 commit can also be used as `--source-dir`. Preparation matches image name and
 question text. Repeating the download keeps completed files and restarts an
 interrupted file from its beginning.
+
+**Alternative Git transport.** If the raw-file endpoint is unavailable, use a
+sparse checkout of the same official commit and selected files:
+
+```bash
+python scripts/download.py --source chartqa --chartqa-transport git \
+  --output-dir /path/to/chartqa-source
+```
+
+This requires Git and retains a small `.git` directory for the partial clone.
+Normal Git transport settings apply, including caller-configured SSH URL rewrites.
+Use an empty destination or repeat a previous Git-transport download there.
+Data preparation uses the same command and file layout for either transport.
 
 ## Evaluation subsets and prepared files
 

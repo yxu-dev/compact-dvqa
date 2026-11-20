@@ -1,7 +1,8 @@
 # Installation
 
-The VLM environment runs on Linux with an NVIDIA GPU and a driver compatible with
-CUDA 12.1. The classical OCR environment runs on the CPU. Both use Python 3.10.
+The VLM environments run on Linux with an NVIDIA GPU and a driver compatible with
+the selected CUDA runtime. The classical OCR environment runs on the CPU.
+All environments use Python 3.10.
 
 ## Code and VLM environment
 
@@ -12,17 +13,46 @@ and environment already exist, activate the environment and continue to data pre
 git clone https://github.com/yxu-dev/compact-dvqa.git
 cd compact-dvqa
 GIT_LFS_SKIP_SMUDGE=1 git submodule update --init --depth 1
+```
 
+Choose one VLM environment for your GPU. The environments have separate names and
+can coexist; both use the same training and evaluation scripts and model assets.
+
+| GPU family | Recommended environment | PyTorch / torchvision | CUDA / cuBLAS |
+|---|---|---|---|
+| Ampere, including A100 and A800 | `compact-dvqa-vlm` | 2.1.2 / 0.16.2 | CUDA 12.1 |
+| Hopper, including H20, H100 and H200 | `compact-dvqa-vlm-cu124` | 2.5.1 / 0.20.1 | CUDA 12.4 / cuBLAS 12.4.5.8 |
+
+**Ampere environment:**
+
+```bash
 conda env create -f environments/vlm.yaml
 conda activate compact-dvqa-vlm
+```
+
+**Hopper environment:**
+
+```bash
+conda env create -f environments/vlm-cu124.yaml
+conda activate compact-dvqa-vlm-cu124
+```
+
+**Required after creating either environment:** install the shared Python dependencies
+in the environment you just activated.
+
+```bash
 python -m pip install -r environments/requirements-vlm.txt
 ```
 
 Optional dependency check: `python -m pip check`.
 
-The environment supplies PyTorch 2.1.2, torchvision 0.16.2, CUDA 12.1,
-Transformers 4.39.3, and PEFT 0.9.0. PyTorch and torchvision come from matching
-Conda builds. The MKL version and Python dependencies are fixed in `environments/`.
+Both environments use Transformers 4.39.3 and PEFT 0.9.0, with matching PyTorch and
+torchvision Conda packages. The CUDA 12.4 environment includes the cuBLAS fix for
+floating-point exceptions in matrix-multiplication algorithm selection on some
+Hopper GPUs, documented in the [NVIDIA CUDA 12.4 Update 1 release notes](https://docs.nvidia.com/cuda/archive/12.4.1/cuda-toolkit-release-notes/index.html).
+Use this environment for H-series GPUs instead of replacing packages in an existing
+CUDA 12.1 environment. The MKL version and shared Python dependencies are fixed in
+`environments/`.
 The submodule initialization skips LFS demonstration media; model weights are
 obtained separately through the [download and data guide](DATA.md).
 That guide prepares the inputs for [full training](TRAINING.md) and subsequent

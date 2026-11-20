@@ -4,6 +4,8 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import shutil
+import os
+import subprocess
 import sys
 from urllib.parse import quote
 from urllib.request import urlopen
@@ -51,6 +53,26 @@ def download_public_file(url, destination):
     temporary.replace(destination)
 
 
+def download_chartqa_git(plan, destination):
+    """Fetch the pinned commit and check out only the selected data files."""
+    destination.mkdir(parents=True, exist_ok=True)
+    environment = {**os.environ, 'GIT_LFS_SKIP_SMUDGE': '1'}
+
+    def git(*arguments, **kwargs):
+        return subprocess.run(['git', '-C', str(destination), *arguments],
+                              env=environment, check=True, **kwargs)
+
+    if not (destination / '.git').exists():
+        git('init')
+        git('remote', 'add', 'origin', plan['url'] + '.git')
+    git('config', 'remote.origin.promisor', 'true')
+    git('config', 'remote.origin.partialclonefilter', 'blob:none')
+    git('fetch', '--depth=1', '--filter=blob:none', 'origin', plan['revision'])
+    git('sparse-checkout', 'set', '--no-cone', '--stdin',
+        input=''.join('/' + name + '\n' for name in plan['files']), text=True)
+    git('checkout', '--detach', plan['revision'])
+
+
 def download(plan, destination):
     destination = Path(destination)
     if plan['provider'] == 'huggingface':
@@ -58,6 +80,8 @@ def download(plan, destination):
         snapshot_download(repo_id=plan['repo_id'], repo_type=plan['repo_type'],
                           revision=plan['revision'], local_dir=str(destination),
                           allow_patterns=plan.get('allow_patterns'), max_workers=4)
+    elif plan.get('transport') == 'git':
+        download_chartqa_git(plan, destination)
     else:
         repository = plan['url'].removeprefix('https://github.com/')
         base = f"https://raw.githubusercontent.com/{repository}/{plan['revision']}/"
@@ -79,9 +103,15 @@ def main():
     parser.add_argument('--split', choices=['validation', 'train', 'both'], default='validation',
                         help='DocVQA splits to download')
     parser.add_argument('--revision', help='Override the revision in configs/sources.json')
+    parser.add_argument('--chartqa-transport', choices=['raw', 'git'], default='raw',
+                        help='Use raw files or a sparse Git checkout for ChartQA')
     parser.add_argument('--dry-run', action='store_true', help='Show sources and files without downloading')
     args = parser.parse_args()
+    if args.source != 'chartqa' and args.chartqa_transport != 'raw':
+        parser.error('--chartqa-transport applies only to ChartQA')
     plan = download_plan(args.source, args.split, args.revision)
+    if args.source == 'chartqa' and args.chartqa_transport == 'git':
+        plan['transport'] = 'git'
     print(json.dumps({**plan, 'output_dir': str(args.output_dir)}, indent=2), flush=True)
     if not args.dry_run:
         download(plan, args.output_dir)

@@ -1,0 +1,15 @@
+name: compact-dvqa-vlm-cu124
+channels:
+  - pytorch
+  - nvidia
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.10
+  - pip
+  - pytorch::pytorch=2.5.1
+  - pytorch::torchvision=0.20.1
+  - pytorch::pytorch-cuda=12.4
+  - nvidia::libcublas=12.4.5.8
+  - mkl=2022.1.0
+  - numpy=1.26.4
