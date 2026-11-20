@@ -12,7 +12,7 @@ Each adapter can be trained from the base model using the saved exposure schedul
 - [Data and training assets](docs/DATA.md)
 - [Adapter training, multi-GPU execution, and recovery](docs/TRAINING.md)
 - [Generation, recovery, and offline scoring](docs/EVALUATION.md)
-- [CPU document QA with legacy OCR](docs/CLASSICAL.md)
+- [CPU document and chart QA with legacy OCR](docs/CLASSICAL.md)
 - [Pinned public sources](configs/sources.json)
 
 Run scripts directly with Python from the repository root; no project CLI

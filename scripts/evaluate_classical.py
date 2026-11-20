@@ -1,4 +1,4 @@
-"""Generate per-question DocVQA answers with a CPU-only legacy OCR pipeline."""
+"""Generate DocVQA or ChartQA answers with a CPU-only legacy OCR pipeline."""
 import argparse
 from datetime import datetime, timezone
 import json
@@ -27,7 +27,8 @@ def cpu_name():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--samples", type=Path, required=True, help="Prepared docvqa_all.jsonl")
+    parser.add_argument("--dataset", choices=("docvqa", "chartqa"), default="docvqa")
+    parser.add_argument("--samples", type=Path, required=True, help="Prepared question file for the selected dataset")
     parser.add_argument("--tessdata-dir", type=Path, required=True, help="Official tessdata 4.1.0 English model directory")
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--limit", type=int, help="Use the first N fixed questions")
@@ -35,7 +36,7 @@ def main():
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive")
     entries = {row["sample_id"]: row for row in read_jsonl(args.samples)}
-    selected = evaluation_manifest("docvqa")[:args.limit]
+    selected = evaluation_manifest(args.dataset)[:args.limit]
     journal = Journal(args.output_dir / "requests-000.jsonl")
     attempt = datetime.now(timezone.utc).isoformat()
     cv2.setNumThreads(1)
@@ -49,7 +50,7 @@ def main():
     saved = 0
     for position, item in enumerate(selected, 1):
         row = entries[item["sample_id"]]
-        request = {"dataset": "docvqa", "sample_id": row["sample_id"], "model": "classical-ocr",
+        request = {"dataset": args.dataset, "sample_id": row["sample_id"], "model": "classical-ocr",
                    "asset_version": "tessdata-4.1.0", "config": config, "prompt": row["question"],
                    "seed": None, "repeat": 0}
         if request_key(request) in journal.completed:
