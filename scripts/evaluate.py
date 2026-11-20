@@ -8,6 +8,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'src'))
 from compact_dvqa.data import write_jsonl
 from compact_dvqa.journal import request_key
+from compact_dvqa.output_analysis import response_diagnostics
 from compact_dvqa.scoring import score
 
 
@@ -29,7 +30,10 @@ def main():
             if key in seen:
                 raise ValueError(f'Duplicate completed request: {row["sample_id"]} / {row["model"]}')
             seen.add(key)
-            rows.append({**row, 'scores': score(row['text'], row['references'], row['dataset'])})
+            scored = {**row, 'scores': score(row['text'], row['references'], row['dataset'])}
+            if 'gpu' in row['hardware']:
+                scored['output_diagnostics'] = response_diagnostics(row['token_ids'], row['text'])
+            rows.append(scored)
     if not rows:
         parser.error('No completed requests found')
     write_jsonl(destination / 'scores.jsonl', rows)
