@@ -68,6 +68,17 @@ class DownloadTests(unittest.TestCase):
                 module.download_public_file('https://example.org/image.png', target)
             request.assert_not_called()
 
+    def test_tessdata_download_uses_pinned_legacy_english_file(self):
+        plan = module.download_plan('tessdata')
+        self.assertEqual(plan['files'], ['eng.traineddata'])
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(module, 'download_public_file') as fetch:
+                module.download(plan, Path(directory))
+            fetch.assert_called_once_with(
+                'https://raw.githubusercontent.com/tesseract-ocr/tessdata/'
+                + plan['revision'] + '/eng.traineddata',
+                Path(directory) / 'eng.traineddata')
+
 
 if __name__ == '__main__':
     unittest.main()
