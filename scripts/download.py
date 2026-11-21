@@ -20,6 +20,7 @@ SOURCES = {
     'vision-model': 'vision_model',
     'docvqa': 'docvqa',
     'chartqa': 'chartqa',
+    'tessdata': 'tessdata',
 }
 
 
@@ -30,6 +31,8 @@ def download_plan(source, split='validation', revision=None):
         plan.update(provider='github', url=spec['url'], files=[spec['annotations']] + [
             f"{spec['images']}/{name}" for name in sorted({
                 row['image_name'] for row in evaluation_manifest('chartqa')})])
+    elif source == 'tessdata':
+        plan.update(provider='github', url=spec['url'], files=['eng.traineddata'])
     else:
         plan.update(provider='huggingface', repo_id=spec['id'],
                     repo_type='dataset' if source == 'docvqa' else 'model')

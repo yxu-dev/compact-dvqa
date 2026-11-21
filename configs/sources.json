@@ -20,6 +20,12 @@
     "training_split": "train",
     "evaluation_split": "validation"
   },
+  "tessdata": {
+    "provider": "github",
+    "url": "https://github.com/tesseract-ocr/tessdata",
+    "revision": "4767ea922bcc460e70b87b1d303ebdfed0897da8",
+    "release": "4.1.0"
+  },
   "chartqa": {
     "provider": "github",
     "url": "https://github.com/vis-nlp/ChartQA",

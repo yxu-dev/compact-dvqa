@@ -13,10 +13,14 @@ the legacy engine data. The fast and best LSTM distributions omit these data.
 ~~~bash
 conda env create -f environments/classical.yaml
 conda activate compact-dvqa-classical
-mkdir -p /path/to/tessdata
-curl -fL -o /path/to/tessdata/eng.traineddata \
-  https://raw.githubusercontent.com/tesseract-ocr/tessdata/4.1.0/eng.traineddata
+python scripts/download.py --source tessdata --output-dir /path/to/tessdata
 ~~~
+
+The download uses the official 4.1.0 commit pinned in `configs/sources.json` and
+writes `eng.traineddata` and its source information to the selected directory.
+Completed files are reused; an interrupted file is downloaded again on the next run.
+This source uses Python's standard library and does not require Hugging Face Hub
+in the classical environment.
 
 Use the DocVQA validation images and question file produced by
 [data preparation](DATA.md). The runner selects the fixed 128 question IDs in
