@@ -2,13 +2,12 @@
 
 Evaluate a [trained adapter export](TRAINING.md#evaluate-the-export) or the provided
 adapter weights. Run from the repository root in the VLM environment with the base
-model, visual encoder, and [prepared evaluation data](DATA.md). Adapter names are
-`mi`, `sa`, `fa`, `dparallel-32`,
-`dparallel-128`, and `rainbow`; `base` loads no adapter.
+model, visual encoder, and [prepared evaluation data](DATA.md). Available adapters
+are `mi`, `sa`, `fa`, `dparallel-32`, `dparallel-128`, and `rainbow`.
+Use `base` to evaluate the original model without an adapter.
 
 For task scores, run generation once for the selected models and configurations,
 then run offline scoring. Existing completed responses can be scored directly.
-Sharding, functional checks, subset comparisons, and plots are optional.
 
 For a newly trained adapter, set `--assets-dir` to the run's `export` directory,
 select its model name, and give it a distinct `--asset-version` label. For example,
@@ -27,17 +26,13 @@ python scripts/generate.py \
   --output-dir /path/to/outputs/docvqa
 ```
 
-**Alternative comparisons:** replace the model and configuration arguments for the
-comparison you want. Seven models at three fixed budgets use
+To compare all seven models at three fixed budgets, use
 `--models base mi sa fa dparallel-32 dparallel-128 rainbow --configs 32-p4 128-p16 128-p4`.
 An adaptive comparison can use `--models sa fa --configs 32-fpd-0.15`.
-Choose the selection that answers your comparison question. Each selection defines
-one run; the examples do not form a sequence of experiments.
 
-For ChartQA, use `--dataset chartqa` and `chartqa_all.jsonl`. For an optional functional
-check, `--limit 1` selects one sample. The optional `--dry-run` reports pending requests
-without loading weights or writing outputs. `--models` and `--configs` select
-the requested comparison without implicitly expanding it.
+For ChartQA, use `--dataset chartqa` and `chartqa_all.jsonl`. Add `--limit 1` for a
+one-sample check, or `--dry-run` to list pending requests without loading the model
+or writing outputs.
 
 ## Models and generation settings
 
@@ -78,18 +73,17 @@ generation early. Token suppression excludes IDs 126081, 126080, 126346, and
 
 ## Shards and request-level recovery
 
-**Optional parallel execution.** The default command processes one shard on one GPU.
+By default, generation runs on one GPU. To split the work across GPUs, use shards.
 
 Add `--shard-index 0 --num-shards 4` to process every fourth sample starting at
 zero. Run indices 0 through 3 on separate GPUs using the same output directory.
 Each shard writes `requests-NNN.jsonl`. `CUDA_VISIBLE_DEVICES=1` exposes physical
-GPU 1 as the runner's default `cuda:0`. The runner preserves caller device selection.
+GPU 1 as the runner's default `cuda:0`.
 
-Run the same command after interruption. Completed newline-terminated records
-are retained and skipped, even after a device or repository commit change.
-Only the incomplete request is generated again. A partial final line in the
-resumed shard is saved as `.interrupted` and removed before append. Each shard has
-one active writer. Stop existing workers before changing the shard count; completed requests across all shard files are still skipped.
+Run the same command to resume after interruption. Completed requests are skipped,
+and unfinished requests are generated again. Use one worker per shard. Stop existing
+workers before changing the shard count, then reuse the same output directory;
+completed requests are found across all shard files.
 
 A request is identified by sample, dataset, model, asset version, full generation
 configuration, prompt, seed, and repetition. Hardware and timing batch are recorded
@@ -105,16 +99,14 @@ timestamp. Generation does not compute task scores.
 
 ## Offline scoring and timing
 
-**Required to obtain quality scores from saved responses.** Run after generation,
-or use an existing prediction directory:
+Score the saved predictions with:
 
 ```bash
 python scripts/evaluate.py --input-dir /path/to/outputs/docvqa
 ```
 
-This writes `scored/scores.jsonl` and `scored/summary.json` without model loading
-or GPU use. Re-run it after more shards finish; saved generation is never replayed.
-Incomplete final lines are ignored while scoring.
+This writes `scored/scores.jsonl` and `scored/summary.json` using the saved responses
+and requires no GPU. Run it again after more shards finish to update the scores.
 
 Answer extraction prefers the last explicit answer cue, then the last short
 nonempty line, then a short final sentence. DocVQA reports Average Normalized
@@ -127,17 +119,15 @@ Units and partial phrases retain their original form.
 GPU-synchronized request time includes image preprocessing, visual encoding,
 multimodal assembly, language generation, and text decoding. Image file I/O,
 model/adapter loading, result serialization, and scoring are outside the timer.
-Every generated request is recorded, including those selected with `--limit`.
 Per-request seconds are stored as `latency_seconds`; the scoring summary reports
-`mean_latency_seconds`. This timing scope is the same on each supported GPU model.
+`mean_latency_seconds`.
 
 Summaries group requests by model, configuration, seed, repetition, GPU model,
 and attempt. Each group reports its completed request count.
 
 ## Compare scored runs
 
-**Optional aggregation and plotting.** Use this when comparing multiple scored runs;
-`evaluate.py` already produces scores and a summary for an individual run.
+To compare scored runs and plot their quality and latency:
 
 ```bash
 python scripts/summarize_results.py \
@@ -146,21 +136,24 @@ python scripts/summarize_results.py \
   --output-dir /path/to/analysis --plot
 ```
 
-Give disjoint shards of the same measurement campaign the same batch name.
-Give independent timing runs or nested subsets different names. The CSV reports
-the request count, mean scores (fractions), mean request latency in seconds,
-and mean NFE for GPU generation. It retains the device model, configuration,
-asset version, seed, repetition, and contributing attempts. Duplicate sample IDs
-within a workpoint raise an error. Use matching sample sets when comparing
-quality. The VLM environment includes Matplotlib for plotting. In a separate
-analysis environment, install it with `python -m pip install matplotlib==3.9.2`.
-CSV export uses the Python standard library.
+Use the same batch name for non-overlapping shards of one evaluation. Use different
+names for independent timing runs or overlapping subsets, so samples are not counted
+twice. Duplicate sample IDs within one result group raise an error. Compare quality
+on matching sample sets.
+
+The CSV reports request counts, mean scores as fractions, mean latency in seconds,
+and mean NFE for GPU runs. It also records the GPU model, configuration, asset version,
+seed, repetition, and contributing attempts.
+
+The VLM environment includes Matplotlib. For plots in a separate analysis environment,
+install it with `python -m pip install matplotlib==3.9.2`. CSV export needs only Python's
+standard library.
 
 ## Response-canvas analysis
 
-`evaluate.py` also writes an `output_diagnostics` object for each VLM request.
-`summarize_results.py` computes the following columns directly from the saved
-`token_ids` and visible `text`. Neither command imports the model or uses a GPU.
+`evaluate.py` saves response-canvas statistics in `output_diagnostics` for each VLM
+request. `summarize_results.py` aggregates them into the following columns from the
+saved `token_ids` and visible `text`:
 
 | Summary column | Definition |
 |---|---|
@@ -177,9 +170,7 @@ length is not the length of the answer extracted by the scorer. Empty output
 and missing EOS are independent counts. Classical OCR has no response canvas;
 these columns are blank for its rows in a combined CSV.
 
-These are the same scoring and aggregation commands used above, shown together for
-canvas analysis on a full set or a chosen subset. If the scored files and summary
-already include the diagnostics, no additional run is needed:
+The scoring and summary commands also produce these statistics:
 
 ```bash
 python scripts/evaluate.py --input-dir /path/to/outputs/docvqa
@@ -188,6 +179,5 @@ python scripts/summarize_results.py \
   --output-dir /path/to/analysis
 ```
 
-Re-scoring recomputes quality and output diagnostics from saved responses;
-generation latency and NFE remain unchanged. The exported CSV provides the inputs for tables and figures in a chosen analysis directory. Keep the request counts, hardware, and batch labels
-alongside each comparison.
+Re-scoring updates quality scores and canvas statistics from saved responses.
+Recorded generation latency and NFE remain unchanged.

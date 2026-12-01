@@ -5,26 +5,14 @@ encoder, official datasets, and [Compact Diffusion VQA assets](https://huggingfa
 Run the following commands from the repository root in the VLM environment selected
 in the [installation guide](INSTALL.md).
 
-For the complete training and evaluation pipeline, download the model components and
-training assets, prepare DocVQA training images, then prepare the evaluation datasets
-you will use. Training and evaluation use separate image selections. If you are using
-the provided adapters directly, skip training-image preparation.
-Existing files at the specified versions can be used directly; run preparation when
-the corresponding prepared files are missing.
-All `/path/to/...` paths below are placeholders for your chosen directories.
+Download the models and assets, then prepare the datasets you need. Training requires
+DocVQA training images; evaluating the provided adapters requires only the evaluation
+data. Training and evaluation use separate image selections. You can reuse files
+already available at the specified versions. Replace `/path/to/...` with your local paths.
 
 ## Download models and training assets
 
-The asset repository is private and requires an HF account with access.
-Authenticate once using your own token if credentials are not already available
-through a saved login or `HF_TOKEN`:
-
-```bash
-python -c "from huggingface_hub import login; login(add_to_git_credential=False)"
-```
-
-**Required inputs for adapter training and evaluation.** Download missing components
-into separate directories:
+Download the base model, visual encoder, and project assets into separate directories:
 
 ```bash
 python scripts/download.py --source base-model --output-dir /path/to/llada-v
@@ -38,19 +26,17 @@ The project assets contain complete training targets and schedules, plus six unm
 LoRA adapters and their configurations. The inference loader reads `adapter.pt`
 using the matching `adapter_config.json`.
 
-Downloads use the revisions in `configs/sources.json`. The optional `--revision` argument
-selects another version; use a separate destination for it. The optional `--dry-run`
-prints the source and selection without downloading. Each completed download writes `download_info.json` in its
-output directory. HF downloads use the library's cache and resume support, including
-its `.cache` metadata under the destination. Repeat the command to continue an
-interrupted transfer. `HF_TOKEN`, `HF_HOME`, and `HF_ENDPOINT` follow the HF library's
-standard behavior; endpoint selection stays in the calling environment.
+Downloads use the revisions in `configs/sources.json` and save source details in
+`download_info.json`. Use `--revision` to select another version in a separate
+destination, or `--dry-run` to preview the download.
+
+Repeat the command to resume an interrupted Hugging Face download. The downloader
+uses the standard `HF_TOKEN`, `HF_HOME`, and `HF_ENDPOINT` settings for credentials,
+cache location, and the download endpoint.
 
 ## Training images and targets
 
-**Required for full training and optional smoke training.** Prepare these images once
-and share them across the six recipes. Direct evaluation of the provided adapters uses
-the evaluation images instead.
+Prepare the training images once for use across all six recipes.
 
 The `training/v1/` asset bundle contains 2,328 successful-response records covering
 1,372 document groups. Each record has saved full, compact, and cyclic-tail targets;
@@ -75,10 +61,7 @@ prepared-data/
 
 Pass this directory as `--dataset-root` when training. The saved targets and
 schedules remain in `/path/to/compact-dvqa-assets`, passed as `--assets-dir`.
-`TrainingBundle` reads the saved targets directly. It preserves exposure order,
-masks, block assignments, execution seeds, and global batches. dParallel uses its
-complementary-mask schedules; Rainbow uses its cyclic-tail targets. Smoke training
-selects exposures from these same schedules.
+Training uses the targets and schedules supplied in the asset bundle.
 
 See [Training](TRAINING.md) for all six recipes, complete training, and recovery.
 The asset bundle's own README describes its fields and target semantics. Public
@@ -87,8 +70,7 @@ model weights and datasets retain their respective terms of use.
 ## DocVQA
 
 DocVQA uses the `DocVQA` configuration of [lmms-lab/DocVQA](https://huggingface.co/datasets/lmms-lab/DocVQA).
-**Required for DocVQA evaluation.** Download the validation split and prepare its
-selected questions:
+Download the validation split and prepare the evaluation questions:
 
 ```bash
 python scripts/download.py --source docvqa --split validation \
@@ -97,16 +79,13 @@ python scripts/prepare_data.py --dataset docvqa \
   --source-dir /path/to/docvqa-snapshot --output-dir /path/to/prepared-data
 ```
 
-Training uses the separate steps under [Training images and targets](#training-images-and-targets).
 `--split both` is an alternative when both training and validation data are needed.
-The downloader selects the corresponding
-`DocVQA/<split>-*.parquet` files. Data preparation reads their embedded images and
-annotations in small batches and matches records by `questionId`.
+The downloader selects `DocVQA/<split>-*.parquet` files. Preparation extracts the
+images and annotations, matching records by `questionId`.
 
 ## ChartQA
 
 ChartQA uses the pinned commit of the official [vis-nlp/ChartQA repository](https://github.com/vis-nlp/ChartQA).
-**Required for ChartQA evaluation.**
 The downloader retrieves `ChartQA Dataset/test/test_human.json` and the 256 images
 named by the evaluation manifest:
 
@@ -129,10 +108,8 @@ python scripts/download.py --source chartqa --chartqa-transport git \
   --output-dir /path/to/chartqa-source
 ```
 
-This requires Git and retains a small `.git` directory for the partial clone.
-Normal Git transport settings apply, including caller-configured SSH URL rewrites.
-Use an empty destination or repeat a previous Git-transport download there.
-Data preparation uses the same command and file layout for either transport.
+This option requires Git. Use an empty destination or resume an earlier Git download.
+The data preparation command and file layout are the same for both download methods.
 
 ## Evaluation subsets and prepared files
 

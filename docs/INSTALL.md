@@ -6,17 +6,13 @@ All environments use Python 3.10.
 
 ## Code and VLM environment
 
-**Required for VLM training or evaluation, once per installation.** If the checkout
-and environment already exist, activate the environment and continue to data preparation.
-
 ```bash
 git clone https://github.com/yxu-dev/compact-dvqa.git
 cd compact-dvqa
 GIT_LFS_SKIP_SMUDGE=1 git submodule update --init --depth 1
 ```
 
-Choose one VLM environment for your GPU. The environments have separate names and
-can coexist; both use the same training and evaluation scripts and model assets.
+Choose the VLM environment for your GPU:
 
 | GPU family | Recommended environment | PyTorch / torchvision | CUDA / cuBLAS |
 |---|---|---|---|
@@ -37,8 +33,7 @@ conda env create -f environments/vlm-cu124.yaml
 conda activate compact-dvqa-vlm-cu124
 ```
 
-**Required after creating either environment:** install the shared Python dependencies
-in the environment you just activated.
+Then install the shared dependencies in the activated environment:
 
 ```bash
 python -m pip install -r environments/requirements-vlm.txt
@@ -50,25 +45,19 @@ Both environments use Transformers 4.39.3 and PEFT 0.9.0, with matching PyTorch 
 torchvision Conda packages. The CUDA 12.4 environment includes the cuBLAS fix for
 floating-point exceptions in matrix-multiplication algorithm selection on some
 Hopper GPUs, documented in the [NVIDIA CUDA 12.4 Update 1 release notes](https://docs.nvidia.com/cuda/archive/12.4.1/cuda-toolkit-release-notes/index.html).
-Use this environment for H-series GPUs instead of replacing packages in an existing
-CUDA 12.1 environment. The MKL version and shared Python dependencies are fixed in
-`environments/`.
-The submodule initialization skips LFS demonstration media; model weights are
-obtained separately through the [download and data guide](DATA.md).
-That guide prepares the inputs for [full training](TRAINING.md) and subsequent
-[generation and scoring](EVALUATION.md). The same VLM environment runs all six training
-recipes and their evaluation.
+Use the CUDA 12.4 environment for H-series GPUs. Dependency versions, including
+MKL, are specified in `environments/`.
 
-Run the project scripts directly from this checkout. Conda and pip configuration
-can supply local package mirrors and caches. The scripts use the normal Hugging Face
-credentials and download settings.
+Submodule setup skips LFS demonstration media. Download the model weights and
+prepare the datasets using the [data guide](DATA.md). Run project commands from
+the repository root. The selected VLM environment supports all six training
+recipes and their evaluation.
 
 ## Optional model-loading check
 
 Download the base model, visual encoder, and official data, then prepare the
 selected questions as described in [Data and training assets](DATA.md).
-The following two-question check is useful after installation. It is separate from
-the evaluation workflow and does not need to precede every run:
+To check model loading and generation, run two questions:
 
 ```bash
 python scripts/smoke_model.py \
@@ -85,7 +74,7 @@ commitment rule. `--device cuda:0` selects the first visible GPU;
 
 ## Classical OCR environment
 
-**Required only for the classical OCR workflow, once per installation.**
+For the CPU OCR baseline, create and activate its environment:
 
 ```bash
 conda env create -f environments/classical.yaml

@@ -1,8 +1,7 @@
 # Training language adapters
 
-Train a language adapter, export its weights, then evaluate its visual answers and
-request latency. Choose one recipe and one device configuration for a run; the
-single-GPU, multi-GPU, and smoke commands are alternatives.
+Train a LoRA adapter using one of the six recipes below, then evaluate its answer
+quality and request latency.
 
 Download the [adapter and training assets](https://huggingface.co/ThomasXu/compact-dvqa-assets)
 and prepare the DocVQA training images as described in [Data and training assets](DATA.md).
@@ -19,16 +18,18 @@ and backbone weights remain frozen.
 | `dparallel-128.json` | Full targets, two complementary masks on one scheduled block of 32 | 1,746 updates |
 | `rainbow.json` | Compact answer, one EOS, then cyclic padding targets | 582 updates |
 
-The six JSON files specify the language projections, optimizer, precision,
-global batch, and training endpoint. Masks, prompts and target IDs come from
-the bundle. Masked cross-entropy (CE) trains the model to recover target tokens
-at masked positions. EOS denotes the end-of-sequence token. Ordinary masked CE sums
-the loss at masked positions and divides
-by target length times the exposure's mask probability. Empty masks retain
-their place in the schedule. dParallel sums the two branch losses. Each branch
-averages CE over its masked block positions and adds a weighted entropy term
-over the correctly predicted subset. Earlier blocks remain visible and later
-blocks remain masked.
+The JSON configurations specify which language layers receive LoRA adapters, along
+with the optimizer, precision, global batch size, and number of training updates.
+The asset bundle supplies the prompts, target token IDs, and mask schedules.
+
+Masked cross-entropy (CE) teaches the model to recover hidden target tokens.
+EOS is the end-of-sequence token. For MI, SA, FA, and Rainbow, the loss sums CE
+over masked positions and divides by the target length times that sample's mask
+probability. Samples with no masked positions still count toward the schedule.
+
+dParallel sums the losses from two complementary masks. Each branch averages CE
+over masked positions in its active block and adds a weighted entropy term for
+correctly predicted tokens. Earlier blocks remain visible; later blocks remain masked.
 
 ## Full run and smoke training
 
@@ -51,9 +52,8 @@ python scripts/train.py \
 Switch the JSON configuration to train a different method. Each independent run has
 its own output directory. The full command runs to the recipe's training endpoint.
 
-**Optional smoke test.** This exercises the training path with 16 scheduled exposures
-(two global batches). It is a short functional check, not a prerequisite for full
-training. Use a separate destination:
+**Optional smoke test.** To test the training setup, run 16 scheduled exposures
+(two global batches) in a separate output directory:
 
 ```bash
 python scripts/train.py \
@@ -78,7 +78,7 @@ the GPUs. Every optimizer step uses eight exposures across all ranks, with one
 exposure per GPU at a time. For example, two GPUs each process four exposures
 before their gradients are summed and clipped.
 
-**Two-GPU alternative to the single-GPU command above:**
+To train on two GPUs:
 
 ```bash
 CUDA_VISIBLE_DEVICES=0,1 python scripts/train.py \
@@ -94,19 +94,19 @@ For four GPUs, use `CUDA_VISIBLE_DEVICES=0,1,2,3` and `--devices 4`. The default
 single-GPU run accumulates eight exposures per update, a two-GPU run accumulates
 four per GPU, and a four-GPU run accumulates two per GPU.
 
-The trainer atomically replaces `checkpoint.pt` every 25 global batches in a
-full run, every batch in a smoke run, and at the endpoint. Set
-`--save-every N` to change the interval. For a planned
-pause, `--stop-after-batches N` saves at that absolute global batch boundary.
-**After interruption:** run the same command with the same output directory and training
-mode, removing the pause option. The device count may change. Recovery restores
-the adapter, optimizer, scheduler, exposure cursor and random state. Following
-an abrupt stop, work since the latest saved boundary is repeated.
+The trainer saves `checkpoint.pt` every 25 global batches in a full run, every
+batch in a smoke run, and at the end of training. Use `--save-every N` to change
+the interval. To pause after global batch N, use `--stop-after-batches N`;
+N counts from the start of the run, including batches completed before a restart.
+
+To resume, run the same command with the same output directory and training mode,
+removing `--stop-after-batches` if used. You can change the GPU count. The checkpoint
+restores the adapter, optimizer, scheduler, position in the training schedule, and
+random state. After an abrupt stop, any work since the last checkpoint is repeated.
 
 ## Evaluate the export
 
-After training, prepare the evaluation dataset described in [Data](DATA.md) if it is
-not already available. Generation reads the prepared evaluation questions and images.
+Prepare the evaluation questions and images using the [data guide](DATA.md).
 
 Training writes the final inference weights and configuration to
 `export/adapters/<model>/` beneath the run directory. For example, evaluate a

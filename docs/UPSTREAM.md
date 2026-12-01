@@ -1,15 +1,7 @@
 # Upstream code
 
-The training and generation code uses the pinned submodules below. Initialize them
-from the repository root if you have not already completed this step in
-[Installation](INSTALL.md):
-
-```bash
-GIT_LFS_SKIP_SMUDGE=1 git submodule update --init --depth 1
-```
-
-LFS demonstration media are not required for execution. The code checkouts are
-separate from model weights and datasets.
+The project uses the following pinned submodules. See [Installation](INSTALL.md)
+for setup.
 
 | Project | Commit | Role |
 |---|---|---|
@@ -18,12 +10,8 @@ separate from model weights and datasets.
 | [dParallel](https://github.com/czg1225/dParallel) | `ff8b3e24c4e7e5faa95eda8f6ab1fd32516f20ef` | Certainty-forcing objective and decoding reference |
 | [Rainbow Padding](https://github.com/quasar529/rainbow-padding) | `40cb063f73a8fb2fdb3271ce14b488eb3d193feb` | Response-tail training reference |
 
-Submodules retain their upstream licenses and attribution. Project-specific
-model and objective adaptations live in `src/compact_dvqa/`. The project environment
-definition supplies the dependencies for these adaptations; separate installation of
-the upstream training environments is unnecessary.
+Submodules retain their original licenses and attribution. Project adaptations
+live in `src/compact_dvqa/` and use the environment provided by this repository.
 
-Model and tokenizer weights have separate pinned revisions in
-`configs/sources.json`. The LLaDA-V loader also initializes a SigLIP2 vision tower;
-its local snapshot must correspond to the separately specified vision revision.
-Both snapshots must be available for offline model loading.
+Model weights are downloaded separately. The LLaDA-V and SigLIP2 revisions are
+listed in `configs/sources.json`; download both using the [data guide](DATA.md).
